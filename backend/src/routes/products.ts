@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { asyncHandler, HttpError } from '../util.js';
 import { catalogRequestsTotal } from '../metrics.js';
+import { logger } from '../logger.js';
 
 const router = Router();
 
@@ -41,6 +42,15 @@ router.get(
       `SELECT id, sku, name, category, price_cents, stock FROM products ${where} ${order} LIMIT 200`,
       params
     );
+    
+    // Log catalog viewed event
+    logger.info('catalog_viewed', {
+      search: search || undefined,
+      category: category || undefined,
+      sort: sort || undefined,
+      results_count: rows.length
+    });
+    
     res.json({ products: rows });
   })
 );

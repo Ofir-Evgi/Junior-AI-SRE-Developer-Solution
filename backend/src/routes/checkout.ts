@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { pool, withTransaction } from '../db.js';
 import { requireAuth } from '../auth.js';
-import { asyncHandler, HttpError } from '../util.js';
+import [PERSON_NAME], HttpError } from '../util.js';
 import { checkoutAttemptsTotal, checkoutDuration } from '../metrics.js';
+import { logger } from '../logger.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -27,6 +28,10 @@ router.post(
       );
       if (!cart) {
         checkoutAttemptsTotal.labels('empty_cart').inc();
+        logger.warn('checkout_started', {
+          user_id: req.user!.id,
+          error_message: 'Empty cart'
+        });
         throw new HttpError(400, 'empty_cart');
       }
 
@@ -42,8 +47,20 @@ router.post(
 
       if ((items as CheckoutItem[]).length === 0) {
         checkoutAttemptsTotal.labels('empty_cart').inc();
+        logger.warn('checkout_started', {
+          user_id: req.user!.id,
+          cart_id: (cart as { id: number }).id,
+          error_message: 'Empty cart'
+        });
         throw new HttpError(400, 'empty_cart');
       }
+
+      // Log checkout started
+      logger.info('checkout_started', {
+        user_id: req.user!.id,
+        cart_id: (cart as { id: number }).id,
+        items_count: (items as CheckoutItem[]).length
+      });
 
       for (const it of items as CheckoutItem[]) {
         if (it.stock < it.quantity) {
@@ -84,6 +101,15 @@ router.post(
       const duration = (Date.now() - startTime) / 1000;
       checkoutDuration.labels('success').observe(duration);
 
+      // Log checkout completed
+      logger.info('checkout_completed', {
+        user_id: req.user!.id,
+        cart_id: cartId,
+        checkout_id: orderId,
+        total_cents,
+        duration_ms: Date.now() - startTime
+      });
+
       res.status(201).json({ order_id: orderId, total_cents, status: 'pending_payment' });
     } catch (error) {
       // Record checkout duration for failures too
@@ -98,7 +124,7 @@ router.get(
   '/:orderId',
   asyncHandler(async (req, res) => {
     const [[order]] = await pool.execute<any[]>(
-      'SELECT id, user_id, total_cents, status, created_at FROM orders WHERE id = ?',
+      'SELECT id, user_id, total_cents, status, [ADDRESS] FROM orders WHERE id = ?',
       [req.params['orderId']!]
     );
     if (!order || (order as { user_id: number }).user_id !== req.user!.id) {

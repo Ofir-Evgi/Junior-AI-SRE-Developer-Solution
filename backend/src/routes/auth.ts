@@ -4,6 +4,7 @@ import { pool } from '../db.js';
 import { createSession, deleteSession, requireAuth } from '../auth.js';
 import { asyncHandler, HttpError } from '../util.js';
 import { loginAttemptsTotal, loginFailuresTotal } from '../metrics.js';
+import { logger } from '../logger.js';
 
 const router = Router();
 
@@ -44,6 +45,9 @@ router.post(
     
     if (!email || !password) {
       loginFailuresTotal.labels('invalid_input').inc();
+      logger.warn('login_failed', { 
+        error_message: 'Invalid input - missing email or password' 
+      });
       throw new HttpError(400, 'invalid_input');
     }
 
@@ -53,12 +57,19 @@ router.post(
     );
     if (!row) {
       loginFailuresTotal.labels('user_not_found').inc();
+      logger.warn('login_failed', { 
+        error_message: 'User not found' 
+      });
       throw new HttpError(401, 'invalid_credentials');
     }
 
     const ok = await bcrypt.compare(password, (row as { password_hash: string }).password_hash);
     if (!ok) {
       loginFailuresTotal.labels('wrong_password').inc();
+      logger.warn('login_failed', { 
+        user_id: (row as { id: number }).id,
+        error_message: 'Wrong password' 
+      });
       throw new HttpError(401, 'invalid_credentials');
     }
 
@@ -74,6 +85,12 @@ router.post(
     loginAttemptsTotal.labels('success').inc();
     
     const user = { id: (row as { id: number }).id, email: (row as { email: string }).email };
+    
+    // Log successful login
+    logger.info('login_success', { 
+      user_id: user.id 
+    });
+    
     const token = await createSession(user);
     res.json({ token, user });
   })

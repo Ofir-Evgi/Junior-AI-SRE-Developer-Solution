@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { pool, withTransaction } from '../db.js';
 import { requireAuth } from '../auth.js';
-import { asyncHandler, HttpError, sleep } from '../util.js';
+import [PERSON_NAME], HttpError, sleep } from '../util.js';
 import { config } from '../config.js';
 import { paymentAttemptsTotal, paymentFailuresTotal, paymentDuration } from '../metrics.js';
+import { logger } from '../logger.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -20,6 +21,11 @@ router.post(
       };
       if (!order_id || !card_number) {
         paymentFailuresTotal.labels('invalid_input').inc();
+        logger.warn('payment_failed', {
+          user_id: req.user!.id,
+          checkout_id: order_id,
+          error_message: 'Invalid input - missing order_id or card_number'
+        });
         throw new HttpError(400, 'invalid_input');
       }
 
@@ -29,10 +35,21 @@ router.post(
       );
       if (!order || (order as { user_id: number }).user_id !== req.user!.id) {
         paymentFailuresTotal.labels('order_not_found').inc();
+        logger.warn('payment_failed', {
+          user_id: req.user!.id,
+          checkout_id: order_id,
+          error_message: 'Order not found'
+        });
         throw new HttpError(404, 'order_not_found');
       }
       if ((order as { status: string }).status !== 'pending_payment') {
         paymentFailuresTotal.labels('order_not_payable').inc();
+        logger.warn('payment_failed', {
+          user_id: req.user!.id,
+          checkout_id: order_id,
+          payment_status: (order as { status: string }).status,
+          error_message: `Order is in status ${(order as { status: string }).status}`
+        });
         throw new HttpError(
           409,
           'order_not_payable',
@@ -42,6 +59,13 @@ router.post(
 
       // Record payment attempt
       paymentAttemptsTotal.labels('attempted').inc();
+      
+      // Log payment started
+      logger.info('payment_started', {
+        user_id: req.user!.id,
+        checkout_id: order_id,
+        payment_status: 'started'
+      });
 
       // Simulate calling out to a mock payment provider.
       const latency =
@@ -72,12 +96,30 @@ router.post(
         paymentFailuresTotal.labels('payment_declined').inc();
         paymentAttemptsTotal.labels('failed').inc();
         paymentDuration.labels('failed').observe(duration);
+        
+        // Log payment failed
+        logger.warn('payment_failed', {
+          user_id: req.user!.id,
+          checkout_id: orderId,
+          payment_status: 'failed',
+          error_message: 'Mock provider declined the charge',
+          duration_ms: Date.now() - startTime
+        });
+        
         throw new HttpError(402, 'payment_declined', 'mock provider declined the charge');
       }
 
       // Record successful payment
       paymentAttemptsTotal.labels('success').inc();
       paymentDuration.labels('success').observe(duration);
+      
+      // Log payment completed
+      logger.info('payment_completed', {
+        user_id: req.user!.id,
+        checkout_id: orderId,
+        payment_status: 'completed',
+        duration_ms: Date.now() - startTime
+      });
 
       res.json({ order_id: orderId, status: 'paid', amount_cents: totalCents });
     } catch (error) {

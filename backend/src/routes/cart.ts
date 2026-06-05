@@ -3,6 +3,7 @@ import { pool } from '../db.js';
 import { requireAuth } from '../auth.js';
 import { asyncHandler, HttpError } from '../util.js';
 import { cartActionsTotal } from '../metrics.js';
+import { logger } from '../logger.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -81,6 +82,15 @@ router.post(
     // Record cart add action
     cartActionsTotal.labels('add').inc();
     
+    // Log cart updated event
+    logger.info('cart_updated', {
+      user_id: req.user!.id,
+      cart_id: cart.id,
+      product_id,
+      quantity,
+      action: 'add'
+    });
+    
     res.status(201).json({ ok: true });
   })
 );
@@ -89,13 +99,23 @@ router.delete(
   '/items/:productId',
   asyncHandler(async (req, res) => {
     const cart = await getOrCreateCart(req.user!.id);
+    const productId = parseInt(req.params['productId']!);
+    
     await pool.execute(
       'DELETE FROM cart_items WHERE cart_id = ? AND product_id = ?',
-      [cart.id, req.params['productId']!]
+      [cart.id, productId]
     );
     
     // Record cart remove action
     cartActionsTotal.labels('remove').inc();
+    
+    // Log cart updated event
+    logger.info('cart_updated', {
+      user_id: req.user!.id,
+      cart_id: cart.id,
+      product_id: productId,
+      action: 'remove'
+    });
     
     res.json({ ok: true });
   })

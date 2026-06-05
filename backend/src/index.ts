@@ -5,6 +5,8 @@ import { initSchema } from './db.js';
 import { HttpError } from './util.js';
 import { register } from './metrics.js';
 import { metricsMiddleware } from './middleware/metrics.js';
+import { loggingMiddleware } from './middleware/logging.js';
+import { logger } from './logger.js';
 import authRouter from './routes/auth.js';
 import productsRouter from './routes/products.js';
 import cartRouter from './routes/cart.js';
@@ -18,6 +20,9 @@ app.use(express.json());
 
 // Add metrics middleware to collect HTTP metrics
 app.use(metricsMiddleware);
+
+// Add logging middleware to collect structured logs
+app.use(loggingMiddleware);
 
 app.get('/healthz', (_req, res) => {
   res.json({ ok: true });
@@ -45,13 +50,22 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     res.status(err.status).json({ error: err.code, message: err.message });
     return;
   }
-  console.error('unhandled_error', err);
+  
+  // Log unhandled errors with structured logging
+  logger.error('unhandled_error', {
+    error_message: err instanceof Error ? err.message : String(err),
+    stack: err instanceof Error ? err.stack : undefined
+  });
+  
   res.status(500).json({ error: 'internal_error' });
 });
 
 (async () => {
   await initSchema();
   app.listen(config.port, () => {
-    console.log(`backend listening on :${config.port}`);
+    logger.info('server_started', {
+      port: config.port,
+      message: `Backend listening on port ${config.port}`
+    });
   });
 })();
