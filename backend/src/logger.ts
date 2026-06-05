@@ -1,3 +1,5 @@
+import { Client } from '@elastic/elasticsearch';
+
 interface LogEntry {
   timestamp: string;
   level: string;
@@ -16,8 +18,48 @@ interface LogEntry {
 }
 
 class Logger {
+  private esClient: Client | null = null;
+
+  constructor() {
+    // Initialize Elasticsearch client if available
+    try {
+      const esUrl = process.env.ELASTICSEARCH_URL || 'http://elasticsearch:9200';
+      this.esClient = new Client({ node: esUrl });
+    } catch (error) {
+      console.error('Failed to initialize Elasticsearch client:', error);
+    }
+  }
+
   private formatTimestamp(): string {
     return new Date().toISOString();
+  }
+
+  private sanitizeLogEntry(logEntry: LogEntry): LogEntry {
+    const sanitized = { ...logEntry };
+    
+    // Remove sensitive data
+    const sensitiveFields = ['password', 'jwt', 'token', 'card_number', 'cvv', 'card_cvv'];
+    Object.keys(sanitized).forEach(key => {
+      if (sensitiveFields.some(field => key.toLowerCase().includes(field))) {
+        sanitized[key] = '[REDACTED]';
+      }
+    });
+    
+    return sanitized;
+  }
+
+  private async sendToElasticsearch(logEntry: LogEntry): Promise<void> {
+    if (!this.esClient) return;
+    
+    try {
+      await this.esClient.index({
+        index: 'ecommerce-logs',
+        body: logEntry
+      });
+    } catch (error) {
+      // Don't log ES errors to avoid infinite loops
+      console.error('Failed to send log to Elasticsearch:', error);
+    }
   }
 
   private log(level: string, event: string, data: Partial<LogEntry> = {}): void {
@@ -36,7 +78,16 @@ class Logger {
       }
     });
 
-    console.log(JSON.stringify(logEntry));
+    // Sanitize sensitive data
+    const sanitizedEntry = this.sanitizeLogEntry(logEntry);
+
+    // Always log to stdout (preserve existing functionality)
+    console.log(JSON.stringify(sanitizedEntry));
+
+    // Also send to Elasticsearch asynchronously
+    this.sendToElasticsearch(sanitizedEntry).catch(() => {
+      // Silently fail - we don't want logging failures to break the app
+    });
   }
 
   info(event: string, data?: Partial<LogEntry>): void {
