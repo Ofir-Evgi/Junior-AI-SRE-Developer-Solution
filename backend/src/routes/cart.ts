@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth } from '../auth.js';
 import { asyncHandler, HttpError } from '../util.js';
+import { cartActionsTotal } from '../metrics.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -22,6 +23,9 @@ async function getOrCreateCart(userId: number): Promise<{ id: number }> {
 router.get(
   '/',
   asyncHandler(async (req, res) => {
+    // Record cart view action
+    cartActionsTotal.labels('view').inc();
+    
     const cart = await getOrCreateCart(req.user!.id);
     const [items] = await pool.execute<any[]>(
       `
@@ -73,6 +77,10 @@ router.post(
         [cart.id, product_id, quantity]
       );
     }
+    
+    // Record cart add action
+    cartActionsTotal.labels('add').inc();
+    
     res.status(201).json({ ok: true });
   })
 );
@@ -85,6 +93,10 @@ router.delete(
       'DELETE FROM cart_items WHERE cart_id = ? AND product_id = ?',
       [cart.id, req.params['productId']!]
     );
+    
+    // Record cart remove action
+    cartActionsTotal.labels('remove').inc();
+    
     res.json({ ok: true });
   })
 );

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { asyncHandler, HttpError } from '../util.js';
+import { catalogRequestsTotal } from '../metrics.js';
 
 const router = Router();
 
@@ -12,6 +13,14 @@ router.get(
       category?: string;
       sort?: string;
     };
+    
+    // Record catalog request metrics
+    catalogRequestsTotal.labels(
+      'list',
+      search ? 'true' : 'false',
+      category ? 'true' : 'false'
+    ).inc();
+    
     const clauses: string[] = [];
     const params: (string | number)[] = [];
 
@@ -26,7 +35,7 @@ router.get(
     }
 
     const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-    const order = sort === 'price' ? 'ORDER BY price_cents ASC' : 'ORDER BY id DESC';
+    const order = sort === 'price' ? 'ORDER BY price_cents ASC' : 'ORDER BY name';
 
     const [rows] = await pool.execute<any[]>(
       `SELECT id, sku, name, category, price_cents, stock FROM products ${where} ${order} LIMIT 200`,

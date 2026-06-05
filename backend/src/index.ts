@@ -3,6 +3,8 @@ import cors from 'cors';
 import { config } from './config.js';
 import { initSchema } from './db.js';
 import { HttpError } from './util.js';
+import { register } from './metrics.js';
+import { metricsMiddleware } from './middleware/metrics.js';
 import authRouter from './routes/auth.js';
 import productsRouter from './routes/products.js';
 import cartRouter from './routes/cart.js';
@@ -14,8 +16,17 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Add metrics middleware to collect HTTP metrics
+app.use(metricsMiddleware);
+
 app.get('/healthz', (_req, res) => {
   res.json({ ok: true });
+});
+
+// Prometheus metrics endpoint
+app.get('/metrics', async (_req, res) => {
+  res.set('Content-Type', register.contentType);
+  res.end(await register.metrics());
 });
 
 app.use('/api/auth', authRouter);
