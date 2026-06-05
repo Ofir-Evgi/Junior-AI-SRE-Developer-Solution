@@ -1,0 +1,206 @@
+{
+    "id":  null,
+    "title":  "eCommerce Observability Dashboard",
+    "tags":  [
+                 "ecommerce",
+                 "observability"
+             ],
+    "style":  "dark",
+    "timezone":  "",
+    "panels":  [
+                   {
+                       "id":  1,
+                       "title":  "HTTP Request Rate by Route",
+                       "type":  "stat",
+                       "targets":  [
+                                       {
+                                           "expr":  "rate(http_requests_total[5m])",
+                                           "legendFormat":  "{{route}} - {{method}}"
+                                       }
+                                   ],
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  0
+                                   }
+                   },
+                   {
+                       "id":  2,
+                       "title":  "HTTP Error Rate by Route",
+                       "type":  "stat",
+                       "targets":  [
+                                       {
+                                           "expr":  "rate(http_requests_total{status_code=~\"4..|5..\"}[5m]) / rate(http_requests_total[5m]) * 100",
+                                           "legendFormat":  "{{route}} - {{method}}"
+                                       }
+                                   ],
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  0
+                                   }
+                   },
+                   {
+                       "id":  3,
+                       "title":  "p95 HTTP Latency by Route",
+                       "type":  "stat",
+                       "targets":  [
+                                       {
+                                           "expr":  "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m]))",
+                                           "legendFormat":  "{{route}} - {{method}}"
+                                       }
+                                   ],
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  8
+                                   }
+                   },
+                   {
+                       "id":  4,
+                       "title":  "Catalog Request Rate",
+                       "type":  "stat",
+                       "targets":  [
+                                       {
+                                           "expr":  "rate(ecommerce_catalog_requests_total[5m])",
+                                           "legendFormat":  "{{type}}"
+                                       }
+                                   ],
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  8
+                                   }
+                   },
+                   {
+                       "id":  5,
+                       "title":  "Cart Actions",
+                       "type":  "stat",
+                       "targets":  [
+                                       {
+                                           "expr":  "rate(ecommerce_cart_actions_total[5m])",
+                                           "legendFormat":  "{{action}}"
+                                       }
+                                   ],
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  16
+                                   }
+                   },
+                   {
+                       "id":  6,
+                       "title":  "Checkout Attempts",
+                       "type":  "stat",
+                       "targets":  [
+                                       {
+                                           "expr":  "rate(ecommerce_checkout_attempts_total[5m])",
+                                           "legendFormat":  "{{status}}"
+                                       }
+                                   ],
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  16
+                                   }
+                   },
+                   {
+                       "id":  7,
+                       "title":  "Checkout p95 Latency",
+                       "type":  "stat",
+                       "targets":  [
+                                       {
+                                           "expr":  "histogram_quantile(0.95, rate(ecommerce_checkout_duration_seconds_bucket[5m]))",
+                                           "legendFormat":  "{{status}}"
+                                       }
+                                   ],
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  24
+                                   }
+                   },
+                   {
+                       "id":  8,
+                       "title":  "Payment Attempts",
+                       "type":  "stat",
+                       "targets":  [
+                                       {
+                                           "expr":  "rate(ecommerce_payment_attempts_total[5m])",
+                                           "legendFormat":  "{{status}}"
+                                       }
+                                   ],
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  24
+                                   }
+                   },
+                   {
+                       "id":  9,
+                       "title":  "Payment Failure Count",
+                       "type":  "stat",
+                       "targets":  [
+                                       {
+                                           "expr":  "rate(ecommerce_payment_failures_total[5m])",
+                                           "legendFormat":  "{{reason}}"
+                                       }
+                                   ],
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  0,
+                                       "y":  32
+                                   }
+                   },
+                   {
+                       "id":  10,
+                       "title":  "Payment p95 Latency",
+                       "type":  "stat",
+                       "targets":  [
+                                       {
+                                           "expr":  "histogram_quantile(0.95, rate(ecommerce_payment_duration_seconds_bucket[5m]))",
+                                           "legendFormat":  "{{status}}"
+                                       }
+                                   ],
+                       "gridPos":  {
+                                       "h":  8,
+                                       "w":  12,
+                                       "x":  12,
+                                       "y":  32
+                                   }
+                   }
+               ],
+    "time":  {
+                 "from":  "now-1h",
+                 "to":  "now"
+             },
+    "timepicker":  {
+
+                   },
+    "templating":  {
+                       "list":  [
+
+                                ]
+                   },
+    "annotations":  {
+                        "list":  [
+
+                                 ]
+                    },
+    "links":  [
+
+              ],
+    "uid":  "ecommerce-observability",
+    "version":  1,
+    "schemaVersion":  39,
+    "refresh":  "10s"
+}
