@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { pool, withTransaction } from '../db.js';
 import { requireAuth } from '../auth.js';
-import [PERSON_NAME], HttpError } from '../util.js';
+import { asyncHandler, HttpError } from '../util.js';
 import { checkoutAttemptsTotal, checkoutDuration } from '../metrics.js';
 import { logger } from '../logger.js';
 
@@ -124,7 +124,7 @@ router.get(
   '/:orderId',
   asyncHandler(async (req, res) => {
     const [[order]] = await pool.execute<any[]>(
-      'SELECT id, user_id, total_cents, status, [ADDRESS] FROM orders WHERE id = ?',
+      'SELECT id, user_id, total_cents, status FROM orders WHERE id = ?',
       [req.params['orderId']!]
     );
     if (!order || (order as { user_id: number }).user_id !== req.user!.id) {
